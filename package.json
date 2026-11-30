@@ -1,0 +1,37 @@
+{
+  "name": "hotswap",
+  "version": "1.0.0",
+  "description": "Universal all-directional agent hotswap protocol, multi-agent control room, and orchestration hub for Claude Code, Codex CLI, Antigravity, Cursor, OpenCode, Hermes, Gemini CLI, and web chatbots.",
+  "type": "module",
+  "bin": {
+    "hotswap": "./bin/hotswap.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "antigravity",
+    "cursor",
+    "opencode",
+    "hermes",
+    "agent-skills",
+    "handoff",
+    "hotswap",
+    "multi-agent",
+    "orchestrator"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "test": "bun tests/run.mjs",
+    "test:node": "node tests/run.mjs",
+    "app": "bun bin/hotswap.mjs app",
+    "ui": "bun bin/hotswap.mjs ui",
+    "serve": "bun bin/hotswap.mjs serve --exit-on-close"
+  }
+}

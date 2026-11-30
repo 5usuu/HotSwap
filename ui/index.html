@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HotSwap — Multi-Agent Control Room</title>
+  <link rel="icon" href="/favicon.svg" />
+  <style>
+    :root {
+      --bg: #0a0a0c;
+      --panel: #111115;
+      --panel-2: #16161c;
+      --hover: #1c1c24;
+      --border: #23232d;
+      --text: #ececf1;
+      --muted: #8b8b9e;
+      --accent: #6366f1;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    [data-theme="light"] {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --panel-2: #f1f2f6;
+      --hover: #e7e9ef;
+      --border: #dfe2ea;
+      --text: #14151a;
+      --muted: #606475;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; }
+    .app { display: grid; grid-template-columns: 292px 1fr; height: 100vh; overflow: hidden; }
+    .sidebar { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .side-header { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+    .pill { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); }
+    .pill.ok { color: var(--success); border-color: rgba(16,185,129,0.35); }
+    .pill.warn { color: var(--warn); border-color: rgba(245,158,11,0.35); }
+    .pill.danger { color: var(--danger); border-color: rgba(239,68,68,0.35); }
+    select, input, textarea {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 8px; font-family: inherit; font-size: 12px; outline: none;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 10px; font-size: 12px; cursor: pointer; font-family: inherit;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover { background: var(--hover); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.4); color: #f87171; font-weight: 600; }
+    button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 4px 6px; }
+    .row { display: flex; align-items: center; gap: 6px; }
+    .between { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .side-scroll { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .platform-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px 10px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .platform-card.off { opacity: 0.52; }
+    .toggle {
+      width: 34px; height: 18px; border-radius: 999px; background: var(--border);
+      position: relative; cursor: pointer; border: none; padding: 0; flex-shrink: 0;
+    }
+    .toggle.on { background: var(--success); }
+    .toggle::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+      border-radius: 50%; background: #fff; transition: transform 0.14s;
+    }
+    .toggle.on::after { transform: translateX(16px); }
+    .usage-bar { height: 4px; border-radius: 4px; background: var(--border); overflow: hidden; }
+    .usage-fill { height: 100%; border-radius: 4px; transition: width 0.2s; }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tag {
+      font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--panel);
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .main { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .topbar {
+      padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .puzzle-board {
+      border-bottom: 1px solid var(--border); background: var(--panel-2);
+      padding: 10px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+    }
+    .puzzle-board.collapsed { display: none; }
+    .puzzle-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; min-height: 64px;
+    }
+    .puzzle-card h4 { margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .puzzle-card pre { margin: 0; font-family: var(--mono); font-size: 11px; white-space: pre-wrap; word-break: break-word; color: var(--text); max-height: 92px; overflow-y: auto; }
+    .thread { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+    .msg {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .msg.user { border-left: 3px solid var(--accent); }
+    .msg.failover { border-left: 3px solid var(--warn); background: rgba(245,158,11,0.06); }
+    .msg.conflict { border-left: 3px solid var(--danger); background: rgba(239,68,68,0.06); }
+    .msg-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    .msg-body { white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+    .plan-card {
+      background: var(--panel-2); border: 1px solid rgba(99,102,241,0.45);
+      border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .plan-step {
+      display: grid; grid-template-columns: 125px 1fr 78px; gap: 8px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px;
+    }
+    .composer { border-top: 1px solid var(--border); background: var(--panel); padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .switcher { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .model-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--muted); font-size: 12px; cursor: pointer;
+    }
+    .model-chip.active { color: var(--text); border-color: var(--accent); background: rgba(99,102,241,0.16); font-weight: 600; }
+    .input-row { display: flex; gap: 8px; align-items: flex-end; }
+    .input-row textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; line-height: 1.4; font-size: 13px; }
+    .side-footer { padding: 10px 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.62); display: none;
+      align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 420px; max-width: 92vw; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .small { font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="side-header">
+        <div class="brand-row">
+          <div class="brand">⚡ HotSwap <span class="pill" id="hubBadge">Connected</span></div>
+          <button class="ghost" id="themeBtn" title="Toggle Light/Dark">◐</button>
+        </div>
+        <div class="row">
+          <select id="projectSelect" style="flex:1"></select>
+          <button id="addProjectBtn" title="Add Project Folder">+</button>
+          <button id="removeProjectBtn" title="Remove Selected Project from List">−</button>
+        </div>
+        <div class="between">
+          <span class="small">Usage Scope</span>
+          <div class="row">
+            <button id="scopeGlobalBtn" class="primary">Global</button>
+            <button id="scopeProjectBtn">Project</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="side-scroll" id="platformsList"></div>
+
+      <div class="side-footer">
+        <button id="openCustomModalBtn">+ Connect Custom Agent / API</button>
+        <div class="between">
+          <button id="resetUsageBtn" style="flex:1">Reset Usage</button>
+          <button id="copyTokenBtn" style="flex:1">Copy Token</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="row">
+          <button id="toggleBoardBtn">Puzzle Board ▾</button>
+          <span class="pill" id="freshnessPill">—</span>
+          <span class="small" id="gitSummary"></span>
+        </div>
+        <div class="row">
+          <label class="row small" title="Main Model proposes a delegation plan before dispatching specialists">
+            <input type="checkbox" id="planFirstToggle" /> Plan First
+          </label>
+          <select id="permissionSelect" title="Headless CLI Permission Mode">
+            <option value="cli-defaults">Permissions: CLI Defaults</option>
+            <option value="workspace-auto">Permissions: Workspace Auto</option>
+            <option value="read-only">Permissions: Read-Only</option>
+          </select>
+          <button id="copyXmlBtn">Copy XML Handoff</button>
+          <button id="doneBtn">Mark Done</button>
+          <button id="stopBtn" class="danger" style="display:none">■ Stop</button>
+        </div>
+      </header>
+
+      <section class="puzzle-board" id="puzzleBoard">
+        <div class="puzzle-card">
+          <h4>Active Goal</h4>
+          <pre id="stateGoal">—</pre>
+        </div>
+        <div class="puzzle-card">
+          <h4>Exact Cursor (Resume Here)</h4>
+          <pre id="stateCursor">—</pre>
+        </div>
+        <div class="puzzle-card">
+          <h4>Plan &amp; Dead Ends</h4>
+          <pre id="statePlan">—</pre>
+        </div>
+      </section>
+
+      <section class="thread" id="thread"></section>
+
+      <footer class="composer">
+        <div class="between">
+          <div class="switcher" id="mainSwitcher"></div>
+          <span class="small" id="hopsBadge">Unlimited Hops · Auto-Failover ON</span>
+        </div>
+        <div class="input-row">
+          <textarea id="promptInput" placeholder="Message the active Main Model, or @mention specialists directly (@antigravity, @codex, @hermes)..."></textarea>
+          <button id="sendBtn" class="primary">Send</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="customModal">
+    <div class="modal">
+      <div class="between">
+        <strong>Connect Any CLI or OpenAI-Compatible Endpoint</strong>
+        <button class="ghost" id="closeCustomModalBtn">✕</button>
+      </div>
+      <input id="custId" placeholder="Handle id (e.g. ollama, aider, deepseek)" />
+      <input id="custName" placeholder="Display name" />
+      <select id="custType">
+        <option value="cli">Local CLI Command</option>
+        <option value="openai-http">OpenAI-Compatible HTTP (Ollama / LM Studio / OpenRouter)</option>
+      </select>
+      <input id="custCmd" placeholder="CLI command or Base URL (e.g. http://127.0.0.1:11434/v1)" />
+      <input id="custArgsOrModel" placeholder="CLI args (--message {{prompt}}) or Model name" />
+      <input id="custSpecs" placeholder="Specialties comma-separated (e.g. local-models, refactor)" />
+      <div class="between">
+        <button id="cancelCustomBtn">Cancel</button>
+        <button id="saveCustomBtn" class="primary">Save Connector</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BOOTSTRAP = __HOTSWAP_BOOTSTRAP__;
+    const state = {
+      token: BOOTSTRAP?.token || localStorage.getItem('hotswap_token') || '',
+      usageScope: 'global',
+      data: null,
+      boardCollapsed: false,
+      running: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      if (state.token) headers.Authorization = 'Bearer ' + state.token;
+      const res = await fetch(path, { ...opts, headers });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'API error');
+      return json;
+    }
+
+    function el(tag, attrs = {}, children = []) {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === 'className') node.className = v;
+        else if (k === 'text') node.textContent = v;
+        else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+        else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+      }
+      for (const child of children) {
+        if (typeof child === 'string') node.appendChild(document.createTextNode(child));
+        else if (child) node.appendChild(child);
+      }
+      return node;
+    }
+
+    function render() {
+      const d = state.data;
+      if (!d) return;
+
+      // Projects
+      const projSel = $('projectSelect');
+      projSel.textContent = '';
+      for (const p of d.projects || []) {
+        const opt = el('option', { value: p.dir, text: p.name });
+        if (p.dir === d.activeProject) opt.selected = true;
+        projSel.appendChild(opt);
+      }
+
+      // Top controls
+      $('planFirstToggle').checked = Boolean(d.config?.planFirst);
+      $('permissionSelect').value = d.config?.permissionMode || 'cli-defaults';
+      const fresh = d.freshness?.status || 'UNKNOWN';
+      const fp = $('freshnessPill');
+      fp.textContent = fresh;
+      fp.className = 'pill ' + (fresh === 'FRESH' ? 'ok' : fresh === 'STALE_AFTER_EDITS' ? 'warn' : '');
+      $('gitSummary').textContent = d.git?.isGit
+        ? `${d.git.branch} @ ${d.git.headSha} · ${d.git.dirtyFiles?.length || 0} dirty`
+        : 'non-git';
+
+      // Puzzle board
+      $('stateGoal').textContent = d.state?.sections?.goal || '(no goal yet)';
+      $('stateCursor').textContent = d.state?.sections?.cursor || '(no cursor yet)';
+      const planText = d.state?.sections?.plan || '';
+      const deadText = d.state?.sections?.deadEnds || '';
+      $('statePlan').textContent = `${planText}\n\nDead Ends:\n${deadText}`.trim();
+
+      // Sidebar platforms
+      const list = $('platformsList');
+      list.textContent = '';
+      const platforms = Object.values(d.config?.platforms || {});
+      for (const p of platforms) {
+        const u = d.usage?.[p.id] || {};
+        const ready = d.installed?.[p.id]?.installed;
+        const pct = u.quotaPct !== null && u.quotaPct !== undefined ? u.quotaPct : Math.min(100, (u.turns || 0) * 10);
+
+        const toggleBtn = el('button', {
+          className: 'toggle' + (p.enabled ? ' on' : ''),
+          title: p.enabled ? 'Disable platform' : 'Enable platform',
+          onClick: async () => {
+            await api('/api/roster', { method: 'POST', body: JSON.stringify({ agentId: p.id, enabled: !p.enabled }) });
+            await refresh();
+          },
+        });
+
+        const editSpecBtn = el('button', {
+          className: 'ghost',
+          text: '✎',
+          title: 'Edit specialties',
+          onClick: async () => {
+            const next = prompt(`Edit specialties for @${p.id} (comma-separated):`, (p.specialties || []).join(', '));
+            if (next !== null) {
+              await api('/api/roster', { method: 'POST', body: JSON.stringify({ agentId: p.id, specialties: next }) });
+              await refresh();
+            }
+          },
+        });
+
+        const card = el('div', { className: 'platform-card' + (p.enabled ? '' : ' off') }, [
+          el('div', { className: 'between' }, [
+            el('div', { className: 'row' }, [
+              el('span', { style: `color:${p.accent};font-size:15px`, text: p.icon || '◆' }),
+              el('strong', { text: p.name }),
+              u.inCooldown ? el('span', { className: 'pill danger', text: 'COOLDOWN' }) : null,
+            ]),
+            el('div', { className: 'row' }, [editSpecBtn, toggleBtn]),
+          ]),
+          el('div', { className: 'between small' }, [
+            el('span', { text: `${u.turns || 0} turns · ${u.totalTokens || 0} tok${u.costUsd ? ` · $${u.costUsd.toFixed(3)}` : ''}` }),
+            el('span', { text: ready ? 'CLI ready' : (p.runner?.type === 'openai-http' ? 'HTTP' : 'no CLI') }),
+          ]),
+          el('div', { className: 'usage-bar' }, [
+            el('div', { className: 'usage-fill', style: `width:${pct}%;background:${u.inCooldown ? 'var(--danger)' : p.accent}` }),
+          ]),
+          el('div', { className: 'tags' }, (p.specialties || []).map((s) => el('span', { className: 'tag', text: s }))),
+        ]);
+        list.appendChild(card);
+      }
+
+      // Main Model icon switcher above input bar (enabled platforms only)
+      const sw = $('mainSwitcher');
+      sw.textContent = '';
+      sw.appendChild(el('span', { className: 'small', text: 'Main Model:' }));
+      for (const p of platforms.filter((x) => x.enabled)) {
+        const isMain = d.config?.mainAgent === p.id;
+        const chip = el('button', {
+          className: 'model-chip' + (isMain ? ' active' : ''),
+          title: `Switch Main Model to ${p.name} (${(p.specialties || []).join(', ')})`,
+          onClick: async () => {
+            await api('/api/roster', { method: 'POST', body: JSON.stringify({ mainAgent: p.id }) });
+            await refresh();
+          },
+        }, [
+          el('span', { style: `color:${p.accent}`, text: p.icon || '◆' }),
+          el('span', { text: p.shortName || p.id }),
+        ]);
+        sw.appendChild(chip);
+      }
+
+      // Thread + Pending Plan Card
+      const thread = $('thread');
+      thread.textContent = '';
+      for (const m of d.board || []) {
+        const cls = m.from === 'user' ? 'msg user' : m.kind === 'failover' ? 'msg failover' : m.kind === 'conflict' ? 'msg conflict' : 'msg';
+        const plat = d.config?.platforms?.[m.from];
+        const senderLabel = m.from === 'user' ? 'You' : plat ? `${plat.icon} @${m.from}` : `@${m.from}`;
+        const toLabel = m.to?.length ? ` -> ${m.to.map((t) => '@' + t).join(', ')}` : '';
+        thread.appendChild(el('div', { className: cls }, [
+          el('div', { className: 'msg-head' }, [
+            el('strong', { style: plat ? `color:${plat.accent}` : '', text: senderLabel + toLabel }),
+            el('span', { text: m.ts ? new Date(m.ts).toLocaleTimeString() : '' }),
+          ]),
+          el('div', { className: 'msg-body', text: m.text }),
+        ]));
+      }
+
+      if (d.pendingPlan) {
+        const stepsCopy = d.pendingPlan.steps.map((s) => ({ ...s }));
+        const stepRows = stepsCopy.map((step) => {
+          const sel = el('select', {}, platforms.filter((p) => p.enabled).map((p) => {
+            const opt = el('option', { value: p.id, text: `${p.icon} @${p.id}` });
+            if (p.id === step.agent) opt.selected = true;
+            return opt;
+          }));
+          sel.addEventListener('change', (e) => { step.agent = e.target.value; });
+          return el('div', { className: 'plan-step' }, [
+            sel,
+            el('span', { text: step.task }),
+            el('span', { className: 'pill', text: step.parallelGroup ? `${step.mode} · ${step.parallelGroup}` : step.mode }),
+          ]);
+        });
+        thread.appendChild(el('div', { className: 'plan-card' }, [
+          el('div', { className: 'between' }, [
+            el('strong', { text: `Delegation Plan: ${d.pendingPlan.summary}` }),
+            el('div', { className: 'row' }, [
+              el('button', {
+                text: 'Dismiss',
+                onClick: async () => { await api('/api/plan/reject', { method: 'POST', body: '{}' }); await refresh(); },
+              }),
+              el('button', {
+                className: 'primary',
+                text: 'Approve & Dispatch',
+                onClick: async () => {
+                  setRunning(true);
+                  await api('/api/plan/approve', { method: 'POST', body: JSON.stringify({ planId: d.pendingPlan.id, steps: stepsCopy, async: true }) });
+                },
+              }),
+            ]),
+          ]),
+          ...stepRows,
+        ]));
+      }
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    function setRunning(flag) {
+      state.running = flag;
+      $('stopBtn').style.display = flag ? 'inline-block' : 'none';
+      $('sendBtn').disabled = flag;
+    }
+
+    async function refresh() {
+      state.data = await api(`/api/status?usageScope=${state.usageScope}`);
+      render();
+    }
+
+    function connectEvents() {
+      const es = new EventSource(`/api/events?token=${encodeURIComponent(state.token)}`);
+      es.addEventListener('connected', (e) => {
+        $('hubBadge').textContent = 'Connected';
+        $('hubBadge').className = 'pill ok';
+        try { setRunning(Boolean(JSON.parse(e.data).running)); } catch {}
+      });
+      for (const evt of ['message', 'plan', 'plan:resolved', 'failover', 'usage', 'roster', 'projects', 'state']) {
+        es.addEventListener(evt, () => refresh());
+      }
+      es.addEventListener('turn:end', () => { setRunning(false); refresh(); });
+      es.addEventListener('aborted', () => { setRunning(false); refresh(); });
+      es.onerror = () => {
+        $('hubBadge').textContent = 'Reconnecting';
+        $('hubBadge').className = 'pill warn';
+      };
+    }
+
+    // Event bindings
+    $('themeBtn').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+    });
+    $('toggleBoardBtn').addEventListener('click', () => {
+      state.boardCollapsed = !state.boardCollapsed;
+      $('puzzleBoard').classList.toggle('collapsed', state.boardCollapsed);
+    });
+    $('projectSelect').addEventListener('change', async (e) => {
+      await api('/api/projects/select', { method: 'POST', body: JSON.stringify({ dir: e.target.value }) });
+      await refresh();
+    });
+    $('addProjectBtn').addEventListener('click', async () => {
+      const dir = prompt('Enter full path to project directory:');
+      if (dir && dir.trim()) {
+        await api('/api/projects', { method: 'POST', body: JSON.stringify({ dir: dir.trim() }) });
+        await refresh();
+      }
+    });
+    $('removeProjectBtn').addEventListener('click', async () => {
+      const dir = $('projectSelect').value;
+      if (!dir) return;
+      await api('/api/projects', { method: 'DELETE', body: JSON.stringify({ dir }) });
+      await refresh();
+    });
+    $('scopeGlobalBtn').addEventListener('click', () => {
+      state.usageScope = 'global';
+      $('scopeGlobalBtn').className = 'primary';
+      $('scopeProjectBtn').className = '';
+      refresh();
+    });
+    $('scopeProjectBtn').addEventListener('click', () => {
+      state.usageScope = 'project';
+      $('scopeProjectBtn').className = 'primary';
+      $('scopeGlobalBtn').className = '';
+      refresh();
+    });
+    $('planFirstToggle').addEventListener('change', async (e) => {
+      const planFirst = e.target.checked;
+      await api('/api/roster', {
+        method: 'POST',
+        body: JSON.stringify({ patch: { planFirst, routingMode: planFirst ? 'plan-first' : 'auto' } }),
+      });
+      await refresh();
+    });
+    $('permissionSelect').addEventListener('change', async (e) => {
+      await api('/api/roster', {
+        method: 'POST',
+        body: JSON.stringify({ patch: { permissionMode: e.target.value } }),
+      });
+      await refresh();
+    });
+    $('copyXmlBtn').addEventListener('click', async () => {
+      const res = await api('/api/pack', { method: 'POST', body: JSON.stringify({ format: 'xml' }) });
+      await navigator.clipboard?.writeText(res.content);
+      alert('XML Handoff copied to clipboard!');
+    });
+    $('copyTokenBtn').addEventListener('click', async () => {
+      await navigator.clipboard?.writeText(state.token);
+      alert('Pairing Bearer token copied.');
+    });
+    $('resetUsageBtn').addEventListener('click', async () => {
+      await api('/api/usage/reset', { method: 'POST', body: '{}' });
+      await refresh();
+    });
+    $('doneBtn').addEventListener('click', async () => {
+      await api('/api/done', { method: 'POST', body: '{}' });
+      await refresh();
+    });
+    $('stopBtn').addEventListener('click', async () => {
+      await api('/api/stop', { method: 'POST', body: '{}' });
+      setRunning(false);
+    });
+    async function sendPrompt() {
+      const text = $('promptInput').value.trim();
+      if (!text) return;
+      $('promptInput').value = '';
+      setRunning(true);
+      try {
+        await api('/api/say', { method: 'POST', body: JSON.stringify({ text, async: true }) });
+        await refresh();
+      } catch (err) {
+        setRunning(false);
+        alert(err.message);
+      }
+    }
+    $('sendBtn').addEventListener('click', sendPrompt);
+    $('promptInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendPrompt();
+      }
+    });
+
+    // Custom connector modal
+    $('openCustomModalBtn').addEventListener('click', () => $('customModal').classList.add('open'));
+    $('closeCustomModalBtn').addEventListener('click', () => $('customModal').classList.remove('open'));
+    $('cancelCustomBtn').addEventListener('click', () => $('customModal').classList.remove('open'));
+    $('saveCustomBtn').addEventListener('click', async () => {
+      const type = $('custType').value;
+      const val = $('custCmd').value.trim();
+      const extra = $('custArgsOrModel').value.trim();
+      await api('/api/roster/custom', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: $('custId').value.trim(),
+          name: $('custName').value.trim() || $('custId').value.trim(),
+          type,
+          command: type === 'cli' ? val : undefined,
+          args: type === 'cli' ? extra || '{{prompt}}' : undefined,
+          baseUrl: type === 'openai-http' ? val : undefined,
+          model: type === 'openai-http' ? extra || 'llama3.2' : undefined,
+          specialties: $('custSpecs').value,
+        }),
+      });
+      $('customModal').classList.remove('open');
+      await refresh();
+    });
+
+    refresh().then(connectEvents);
+  </script>
+</body>
+</html>

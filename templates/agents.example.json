@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "mainAgent": "claude",
+  "planFirst": true,
+  "routingMode": "plan-first",
+  "permissionMode": "cli-defaults",
+  "autoFailover": true,
+  "platforms": {
+    "ollama-local": {
+      "id": "ollama-local",
+      "name": "Local Ollama (Qwen Coder)",
+      "shortName": "Ollama",
+      "icon": "🦙",
+      "accent": "#f59e0b",
+      "enabled": false,
+      "specialties": ["local-models", "refactoring", "offline"],
+      "custom": true,
+      "runner": {
+        "type": "openai-http",
+        "baseUrl": "http://127.0.0.1:11434/v1",
+        "model": "qwen2.5-coder:14b",
+        "apiKeyEnv": ""
+      }
+    },
+    "aider-cli": {
+      "id": "aider-cli",
+      "name": "Aider CLI",
+      "shortName": "Aider",
+      "icon": "⚒",
+      "accent": "#fb7185",
+      "enabled": false,
+      "specialties": ["code-edits", "git-commits"],
+      "custom": true,
+      "runner": {
+        "type": "cli",
+        "command": "aider",
+        "args": ["--message", "{{prompt}}", "--yes-always"]
+      }
+    }
+  }
+}

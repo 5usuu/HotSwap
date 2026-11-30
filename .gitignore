@@ -1,0 +1,7 @@
+/.hotswap/
+/dist/
+/node_modules/
+/hotswap2.md
+.env
+.env.*
+!.env.example
